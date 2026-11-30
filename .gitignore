@@ -1,0 +1,9 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+# market data is large and licensed: pull it with pull_nq.py / pull_nq_1s.py
+data/
+graphify-out/
+.claude/settings.local.json
+.env
