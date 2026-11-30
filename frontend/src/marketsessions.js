@@ -3,7 +3,7 @@
 const DEFAULTS = [
   { id: 'asia', name: 'Asia', h: 20, m: 0, dur: 420 },
   { id: 'london', name: 'London', h: 3, m: 0, dur: 390 },
-  { id: 'ny', name: 'New York', h: 9, m: 30, dur: 390 },
+  { id: 'ny', name: 'New York AM', h: 9, m: 30, dur: 90 },
   { id: 'nypm', name: 'NY PM', h: 13, m: 30, dur: 150 },
 ];
 const durOf = (s) => (Number.isFinite(s.dur) && s.dur >= 15 ? s.dur : DEFAULTS.find((d) => d.id === s.id)?.dur ?? 360);

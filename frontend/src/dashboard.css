@@ -272,3 +272,10 @@
 .plan-one span { display: grid; gap: 2px; }
 .plan-one b { color: #fff; font-weight: 600; }
 .plan-one i { font-style: normal; color: var(--d-mute); font-size: 12.5px; line-height: 1.45; }
+
+/* contract switch */
+.dx-seg { display: flex; padding: 3px; gap: 2px; border-radius: 13px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07); }
+#dashboard .dx-seg button { height: 28px; padding: 0 14px; border-radius: 10px; background: transparent; color: var(--d-mute); font-weight: 600; }
+#dashboard .dx-seg button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: #fff; }
+#dashboard .dx-seg button.on { background: linear-gradient(160deg, #4f86ff, #2962ff); color: #fff; box-shadow: 0 3px 12px rgba(41, 98, 255, 0.45); }
+#dashboard .dx-seg button:disabled { cursor: not-allowed; opacity: 0.55; }

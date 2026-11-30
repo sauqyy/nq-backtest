@@ -40,7 +40,7 @@ export function createPlan(env) {
 
   const names = () => (st ? st.ids.map((id) => MARKET_SESSIONS.find((s) => s.id === id)?.name ?? id).join(' + ') : '');
 
-  async function goTo(pick) {
+  async function goTo(pick, resume = true) {
     busy = true;
     const was = env.playing();
     try {
@@ -50,8 +50,8 @@ export function createPlan(env) {
       if (w.start > now) {
         env.cancelOrders();
         await env.jump(w.start, `Next session: ${w.name}…`);
-        env.toast(`Session plan: ${w.name} open`);
-        if (was) env.play();
+        env.toast(`Session plan: ${w.name} open${was && !resume ? ", paused. Press play to continue" : ""}`);
+        if (was && resume) env.play();
       }
       st.endT = w.end;
       st.waiting = false;
@@ -88,7 +88,7 @@ export function createPlan(env) {
         const d = tradingDay(t);
         if (d !== st.day) { st.day = d; st.baseCount = env.tradeCount(); persist(); }
         // First trade of the day is closed: skip the rest of the day.
-        if (!env.hasPos() && env.tradeCount() > st.baseCount) return goTo(nextDayWindow);
+        if (!env.hasPos() && env.tradeCount() > st.baseCount) return goTo(nextDayWindow, false); // stay paused so you can look at the new day first
       }
       if (t < st.endT) return;
       if (env.hasPos()) {

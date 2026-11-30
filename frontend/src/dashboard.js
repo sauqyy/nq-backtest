@@ -360,7 +360,7 @@ function planModal({ sessions, startValue, buffer, chosen, one }) {
 const row = (k, v) => `<div class="dx-row"><span>${k}</span><span>${v}</span></div>`;
 
 export function renderDashboard(el, broker, opts) {
-  const { tz, sessions, startValue, hasProgress, onStart, onReset, renderJournal, marketSessions = [], planIds = [], planOne = false, bufferCandles = 5, onStartPlan, onClearPlan } = opts;
+  const { tz, sessions, startValue, hasProgress, onStart, onReset, renderJournal, marketSessions = [], planIds = [], planOne = false, contract = 'NQ', contractLocked = false, onContract = () => {}, bufferCandles = 5, onStartPlan, onClearPlan } = opts;
   const s = computeStats(broker, tz);
   const info = broker.rulesInfo();
   const pf = s.profitFactor === Infinity ? '∞' : s.profitFactor.toFixed(2);
@@ -453,6 +453,7 @@ export function renderDashboard(el, broker, opts) {
         <nav>${NAV.map(([id, label]) => `<button class="dx-nav${id === activeView ? ' on' : ''}" data-view="${id}">${label}</button>`).join('')}</nav>
         <div class="dx-spacer"></div>
         <button class="dx-sname" data-view="sessions" title="Manage sessions">${curName}<span>Switch</span></button>
+        <div class="dx-seg" role="group" aria-label="Contract">${[['NQ', '$20 per point'], ['MNQ', '$2 per point']].map(([c, tip]) => `<button type="button" data-contract="${c}" class="${c === contract ? 'on' : ''}" aria-pressed="${c === contract}" ${contractLocked ? 'disabled' : ''} title="${contractLocked ? 'Close your position and cancel orders to switch contract' : `${c}: ${tip}`}">${c}</button>`).join('')}</div>
         <label class="dx-start">Start from<input id="d-start" type="datetime-local" value="${startValue}" aria-label="Start from (UTC)" /></label>
         ${hasProgress ? '<button id="d-reset" class="danger">New account</button>' : ''}
         ${planIds.length ? `<span class="dx-plan" title="Session plan is on">Plan: ${planIds.map((id) => esc(marketSessions.find((m) => m.id === id)?.name ?? id)).join(' + ')}${planOne ? ', 1 trade a day' : ''}<button id="d-planoff" aria-label="Turn off session plan">Stop</button></span>` : ''}
@@ -485,6 +486,7 @@ export function renderDashboard(el, broker, opts) {
       renderDashboard(el, broker, opts);
     };
   });
+  el.querySelectorAll('[data-contract]').forEach((b) => { b.onclick = () => onContract(b.dataset.contract); });
   el.querySelector('#d-go').onclick = () => onStart(el.querySelector('#d-start').value);
   el.querySelector('#d-plan').onclick = async () => {
     const r = await planModal({ sessions: marketSessions, startValue: el.querySelector('#d-start').value, buffer: bufferCandles, chosen: planIds, one: planOne });

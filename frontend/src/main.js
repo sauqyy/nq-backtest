@@ -726,6 +726,15 @@ function showDashboard() {
     marketSessions: MARKET_SESSIONS.map((m) => ({ id: m.id, name: m.name, h: m.h, m: m.m, dur: sessionLength(m) })),
     bufferCandles: BUFFER_CANDLES,
     planIds: plan.ids,
+    contract: broker.contract,
+    contractLocked: !!broker.pos || broker.orders.length > 0,
+    onContract: (c) => {
+      if (broker.pos || broker.orders.length || c === broker.contract) return;
+      broker.contract = c;
+      $('contract').value = c;
+      save();
+      showDashboard();
+    },
     planOne: plan.oneTrade,
     onStartPlan: (ids, value, oneTrade) => {
       el.classList.add('hidden');
@@ -767,10 +776,17 @@ function wire() {
   $('btn-play').innerHTML = ICON_PLAY;
   $('btn-dash').onclick = showDashboard;
   $('btn-play').onclick = () => (playing ? pause() : play());
+  // Step moves forward by the unit picked in the speed dropdown (1s, 5s, 1m, ...), in base bars.
+  const stepBars = () => Math.max(1, Math.round(speed / sim.resSec));
+  const stepTitle = () => { const u = $('speed').selectedOptions[0]?.textContent ?? ''; return `Step forward ${u} (→)
+Ctrl+Space or Shift+→: skip to the end of the current ${u}`; };
   $('btn-step').onclick = () => {
     pause();
-    advance(1);
+    advance(stepBars());
   };
+  const fixStepTitle = () => { $('btn-step').title = stepTitle(); };
+  fixStepTitle();
+  $('speed').addEventListener('change', fixStepTitle);
   $('btn-candle').onclick = () => {
     pause();
     advance(0, true);
@@ -865,7 +881,7 @@ function wire() {
       playing ? pause() : play();
     } else if (e.code === 'ArrowRight') {
       pause();
-      e.shiftKey ? advance(0, true) : advance(1);
+      e.shiftKey ? advance(0, true) : advance(stepBars());
     }
   });
 }
