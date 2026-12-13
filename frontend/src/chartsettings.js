@@ -39,7 +39,12 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 
 const dashes = { solid: { style: 'solid', dashedValue: [2, 2] }, dashed: { style: 'dashed', dashedValue: [6, 4] }, dotted: { style: 'dashed', dashedValue: [2, 3] } };
 
+// Phones: smaller price-scale text with some room on the right, so the axis is narrower and does not touch the screen edge.
+const smallScreen = () => matchMedia('(max-width: 900px)').matches;
+
 export function apply() {
+  const small = smallScreen();
+  const scaleSize = small ? Math.min(S.scSize, 10) : S.scSize;
   const transparent = 'rgba(0,0,0,0)';
   const legend = (title, value, color) => ({ title: { text: title, color: '#787b86' }, value: { text: value, color } });
   const f2 = (v) => Number(v).toFixed(2);
@@ -57,7 +62,7 @@ export function apply() {
           show: S.lastMode !== 'hidden',
           upColor: S.upBody, downColor: S.dnBody,
           line: { show: S.lastMode === 'both' || S.lastMode === 'line' },
-          text: { show: S.lastMode === 'both' || S.lastMode === 'value' },
+          text: { show: S.lastMode === 'both' || S.lastMode === 'value', size: small ? 10 : 12 },
         },
         high: { show: S.hiLo !== 'hidden' },
         low: { show: S.hiLo !== 'hidden' },
@@ -81,8 +86,8 @@ export function apply() {
       },
     },
     indicator: { tooltip: { showRule: S.stIndValues || S.stIndTitles ? 'always' : 'none', showName: S.stIndTitles, showParams: S.stIndInputs } },
-    xAxis: { axisLine: { color: S.scLines }, tickLine: { color: S.scLines }, tickText: { color: S.scText, size: S.scSize } },
-    yAxis: { position: S.placement === 'left' ? 'left' : 'right', axisLine: { color: S.scLines }, tickLine: { color: S.scLines }, tickText: { color: S.scText, size: S.scSize } },
+    xAxis: { axisLine: { color: S.scLines }, tickLine: { color: S.scLines }, tickText: { color: S.scText, size: scaleSize } },
+    yAxis: { position: S.placement === 'left' ? 'left' : 'right', axisLine: { color: S.scLines }, tickLine: { color: S.scLines }, tickText: { color: S.scText, size: scaleSize, marginStart: small ? 3 : 4, marginEnd: small ? 10 : 4 } },
     separator: { color: S.scLines },
     crosshair: {
       horizontal: { line: { color: S.chColor, size: S.chWidth, ...dashes[S.chStyle] }, text: { backgroundColor: '#363a45' } },
@@ -104,6 +109,8 @@ export function apply() {
   opts.setTradeLines?.(S.posLines);
   chart.resize();
 }
+matchMedia('(max-width: 900px)').addEventListener('change', () => { if (chart) apply(); });
+
 export function refreshWatermark() {
   if (watermarkEl) watermarkEl.textContent = opts.getTitle?.() || '';
 }

@@ -310,7 +310,8 @@ function askModal({ title, text = '', input = null, ok = 'OK', danger = false })
 
 const hm = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 // Pick 1 or 2 sessions and a start date. Resolves to { ids, value } or null.
-function planModal({ sessions, startValue, buffer, chosen, one }) {
+const DICE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>';
+function planModal({ sessions, startValue, buffer, chosen, one, randomStart }) {
   return new Promise((resolve) => {
     const m = document.createElement('div');
     m.className = 'dx-modal';
@@ -324,7 +325,7 @@ function planModal({ sessions, startValue, buffer, chosen, one }) {
       }).join('')}</div>
       <label class="plan-one"><input type="checkbox" ${one ? 'checked' : ''} /><span><b>One trade per day</b><i>As soon as you close a trade, the replay jumps to the next trading day. The rest of that day is skipped.</i></span></label>
       <div class="plan-err dx-sub"></div>
-      <label class="plan-date">Start from (UTC)<input type="datetime-local" value="${startValue}" /></label>
+      <label class="plan-date">Start from (UTC)<span class="plan-daterow"><input type="datetime-local" value="${startValue}" />${randomStart ? `<button type="button" class="plan-rand" title="Pick a random weekday from the data">${DICE} Random date</button>` : ''}</span></label>
       <div class="dx-dact"><button data-x="no">Cancel</button><button data-x="yes" class="primary">Start backtesting</button></div></div>`;
     const done = (v) => { m.remove(); resolve(v); };
     const err = m.querySelector('.plan-err');
@@ -350,6 +351,8 @@ function planModal({ sessions, startValue, buffer, chosen, one }) {
       if (!picked.size) { err.textContent = 'Pick at least 1 session.'; return; }
       done({ ids: sessions.filter((s) => picked.has(s.id)).map((s) => s.id), value: m.querySelector('.plan-date input').value, one: m.querySelector('.plan-one input').checked });
     };
+    const rb = m.querySelector('.plan-rand');
+    if (rb) rb.onclick = () => { const i = m.querySelector('.plan-date input'); i.value = randomStart(i.value.slice(11, 16)); };
     m.onkeydown = (e) => { if (e.key === 'Escape') done(null); };
     sync();
     document.getElementById('dashboard').append(m);
@@ -360,7 +363,7 @@ function planModal({ sessions, startValue, buffer, chosen, one }) {
 const row = (k, v) => `<div class="dx-row"><span>${k}</span><span>${v}</span></div>`;
 
 export function renderDashboard(el, broker, opts) {
-  const { tz, sessions, startValue, hasProgress, onStart, onReset, renderJournal, marketSessions = [], planIds = [], planOne = false, contract = 'NQ', contractLocked = false, onContract = () => {}, bufferCandles = 5, onStartPlan, onClearPlan } = opts;
+  const { tz, sessions, startValue, hasProgress, onStart, onReset, renderJournal, marketSessions = [], planIds = [], planOne = false, contract = 'NQ', contractLocked = false, randomStart = null, onContract = () => {}, bufferCandles = 5, onStartPlan, onClearPlan } = opts;
   const s = computeStats(broker, tz);
   const info = broker.rulesInfo();
   const pf = s.profitFactor === Infinity ? '∞' : s.profitFactor.toFixed(2);
@@ -454,7 +457,7 @@ export function renderDashboard(el, broker, opts) {
         <div class="dx-spacer"></div>
         <button class="dx-sname" data-view="sessions" title="Manage sessions">${curName}<span>Switch</span></button>
         <div class="dx-seg" role="group" aria-label="Contract">${[['NQ', '$20 per point'], ['MNQ', '$2 per point']].map(([c, tip]) => `<button type="button" data-contract="${c}" class="${c === contract ? 'on' : ''}" aria-pressed="${c === contract}" ${contractLocked ? 'disabled' : ''} title="${contractLocked ? 'Close your position and cancel orders to switch contract' : `${c}: ${tip}`}">${c}</button>`).join('')}</div>
-        <label class="dx-start">Start from<input id="d-start" type="datetime-local" value="${startValue}" aria-label="Start from (UTC)" /></label>
+        <label class="dx-start">Start from<input id="d-start" type="datetime-local" value="${startValue}" aria-label="Start from (UTC)" />${randomStart ? `<button type="button" id="d-rand" class="dx-dice" title="Pick a random start date" aria-label="Pick a random start date">${DICE}</button>` : ''}</label>
         ${hasProgress ? '<button id="d-reset" class="danger">New account</button>' : ''}
         ${planIds.length ? `<span class="dx-plan" title="Session plan is on">Plan: ${planIds.map((id) => esc(marketSessions.find((m) => m.id === id)?.name ?? id)).join(' + ')}${planOne ? ', 1 trade a day' : ''}<button id="d-planoff" aria-label="Turn off session plan">Stop</button></span>` : ''}
         <button id="d-plan" title="Replay only the sessions you pick">Backtest by session</button>
@@ -487,9 +490,11 @@ export function renderDashboard(el, broker, opts) {
     };
   });
   el.querySelectorAll('[data-contract]').forEach((b) => { b.onclick = () => onContract(b.dataset.contract); });
+  const dice = el.querySelector('#d-rand');
+  if (dice) dice.onclick = () => { const i = el.querySelector('#d-start'); i.value = randomStart(i.value.slice(11, 16)); };
   el.querySelector('#d-go').onclick = () => onStart(el.querySelector('#d-start').value);
   el.querySelector('#d-plan').onclick = async () => {
-    const r = await planModal({ sessions: marketSessions, startValue: el.querySelector('#d-start').value, buffer: bufferCandles, chosen: planIds, one: planOne });
+    const r = await planModal({ sessions: marketSessions, startValue: el.querySelector('#d-start').value, buffer: bufferCandles, chosen: planIds, one: planOne, randomStart });
     if (r) onStartPlan(r.ids, r.value, r.one);
   };
   const planOff = el.querySelector('#d-planoff');

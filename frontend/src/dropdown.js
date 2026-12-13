@@ -5,6 +5,7 @@ import './dropdown.css';
 let menu = null;
 let owner = null;
 let active = -1;
+let byTouch = false; // the open menu was opened with a finger
 
 function items() {
   return menu ? [...menu.querySelectorAll('.dd-opt:not(.off)')] : [];
@@ -24,7 +25,7 @@ function close(refocus = false) {
   menu = null;
   if (owner) {
     owner.classList.remove('dd-open');
-    if (refocus) owner.focus({ preventScroll: true });
+    if (refocus && !byTouch) owner.focus({ preventScroll: true });
   }
   owner = null;
 }
@@ -76,6 +77,39 @@ function open(sel) {
   highlight(Math.max(0, items().findIndex((el) => el.classList.contains('sel'))));
 }
 
+// Touch (iOS especially): the native picker opens after touchend, before any mousedown, so it has to be
+// cancelled here. A finger that moved was scrolling, not tapping.
+let tap = null;
+const selectAt = (e) => {
+  const sel = e.target.closest?.('select');
+  return sel && !sel.disabled && !sel.multiple && sel.size <= 1 ? sel : null;
+};
+document.addEventListener(
+  'touchstart',
+  (e) => {
+    const sel = selectAt(e);
+    const t = e.touches[0];
+    tap = sel && e.touches.length === 1 ? { sel, x: t.clientX, y: t.clientY } : null;
+  },
+  { capture: true, passive: true }
+);
+document.addEventListener(
+  'touchend',
+  (e) => {
+    if (!tap) return;
+    const { sel, x, y } = tap;
+    tap = null;
+    const t = e.changedTouches[0];
+    if (Math.hypot(t.clientX - x, t.clientY - y) > 10) return;
+    e.preventDefault(); // no native picker, and no emulated mouse events
+    if (owner === sel) return close();
+    document.activeElement?.blur?.();
+    byTouch = true;
+    open(sel);
+  },
+  { capture: true, passive: false }
+);
+
 // Capture phase so this runs before the native popup opens.
 document.addEventListener(
   'mousedown',
@@ -85,7 +119,7 @@ document.addEventListener(
     if (sel && !sel.disabled && !sel.multiple && sel.size <= 1) {
       e.preventDefault();
       if (owner === sel) close();
-      else { sel.focus({ preventScroll: true }); open(sel); }
+      else { byTouch = false; sel.focus({ preventScroll: true }); open(sel); }
     } else {
       close();
     }

@@ -232,6 +232,7 @@ async function startAtInner(ts) {
     broker.last = list[list.length - 1].close;
     broker.now = ts;
   }
+  syncSpeedOptions();
   renderTfs();
   Draw.setTimeframe(tf);
   refreshWatermark();
@@ -240,6 +241,19 @@ async function startAtInner(ts) {
   save();
 }
 let startGen = 0;
+
+// 1-minute data cannot play slower than one bar per second: turn off the sub-minute speeds.
+function syncSpeedOptions() {
+  const sp = $('speed');
+  if (!sp) return;
+  [...sp.options].forEach((o) => { o.disabled = Number(o.value) < sim.resSec; });
+  if (speed < sim.resSec) {
+    speed = sim.resSec;
+    sp.value = speed;
+    acc = 0;
+    toast('Before Jul 2024 only 1-minute data exists, so the slowest speed is 1m');
+  }
+}
 
 function reveal(b) {
   const tf = TF[tfKey];
@@ -303,7 +317,7 @@ async function advance(n, completeCandle = false) {
 
 function tick() {
   const now = performance.now();
-  acc += ((speed * mult / sim.resSec) * (now - lastTick)) / 1000; // base bars to reveal
+  acc += ((Math.max(speed, sim.resSec) * mult / sim.resSec) * (now - lastTick)) / 1000; // base bars to reveal
   lastTick = now;
   if (busy) return;
   const n = Math.floor(acc);
@@ -382,6 +396,8 @@ function movePill(pill, btn, instant = false) {
 // Buttons are built once so the selection pill can glide between timeframes.
 function renderTfs() {
   const el = $('tfs');
+  const moreTf = $('more-tf');
+  if (moreTf) moreTf.textContent = tfKey;
   const first = !el.firstChild;
   if (first) {
     el.innerHTML = '<span class="pill sel"></span><span class="pill hov"></span>';
@@ -726,6 +742,17 @@ function showDashboard() {
     marketSessions: MARKET_SESSIONS.map((m) => ({ id: m.id, name: m.name, h: m.h, m: m.m, dur: sessionLength(m) })),
     bufferCandles: BUFFER_CANDLES,
     planIds: plan.ids,
+    randomStart: (hhmm) => {
+      // Random weekday inside the loaded data, keeping the time of day from the input.
+      const lo = meta.min_1m + 8 * 86400;
+      const hi = meta.max_1m - 14 * 86400;
+      for (let i = 0; i < 60; i++) {
+        const d = new Date((lo + Math.random() * (hi - lo)) * 1000);
+        const dow = d.getUTCDay();
+        if (dow >= 1 && dow <= 5) return `${d.toISOString().slice(0, 10)}T${/^\d\d:\d\d$/.test(hhmm) ? hhmm : '14:30'}`;
+      }
+      return new Date(DEFAULT_START * 1000).toISOString().slice(0, 16);
+    },
     contract: broker.contract,
     contractLocked: !!broker.pos || broker.orders.length > 0,
     onContract: (c) => {
@@ -855,6 +882,30 @@ Ctrl+Space or Shift+→: skip to the end of the current ${u}`; };
     Journal.clearShots();
     startAt(DEFAULT_START);
   };
+  // Phones: timeframe / session jump / go-to-date live behind one button.
+  const moreBtn = $('topbar-more');
+  const setMore = (open) => {
+    $('topbar').classList.toggle('more-open', open);
+    moreBtn.setAttribute('aria-expanded', open);
+    chart.resize();
+  };
+  moreBtn.onclick = () => setMore(!$('topbar').classList.contains('more-open'));
+  $('topbar').addEventListener('click', (e) => {
+    if (e.target.closest('#tfs button, #sess-next, #sess-prev, #btn-goto')) setMore(false);
+  });
+  // Phones: the left drawing toolbar can be minimized to give the chart the full width.
+  const toolsBtn = $('tools-toggle');
+  const setTools = (open) => {
+    $('app').classList.toggle('tools-hidden', !open);
+    toolsBtn.setAttribute('aria-expanded', open);
+    toolsBtn.setAttribute('aria-label', open ? 'Hide drawing tools' : 'Show drawing tools');
+    toolsBtn.title = open ? 'Hide drawing tools' : 'Show drawing tools';
+    try { localStorage.setItem('nq-replay-tools', open ? '1' : '0'); } catch { /* ignore */ }
+    chart.resize();
+  };
+  toolsBtn.onclick = () => setTools($('app').classList.contains('tools-hidden'));
+  try { if (localStorage.getItem('nq-replay-tools') === '0') $('app').classList.add('tools-hidden'); } catch { /* ignore */ }
+  toolsBtn.setAttribute('aria-expanded', !$('app').classList.contains('tools-hidden'));
   const sideEl = $('side');
   const setPanel = (open) => {
     sideEl.classList.toggle('open', open);

@@ -363,9 +363,10 @@ function makeDraggable(el, grip) {
       el.style.left = `${Math.max(0, Math.min(ev.clientX - dx - wr.left, wr.width - r.width))}px`;
       el.style.top = `${Math.max(0, Math.min(ev.clientY - dy - wr.top, wr.height - r.height))}px`;
     };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
     addEventListener('pointermove', mv);
     addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
     e.preventDefault();
   };
 }

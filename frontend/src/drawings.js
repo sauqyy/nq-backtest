@@ -719,6 +719,8 @@ export function init(c, o) {
   };
   chart.setMaxOffsetRightDistance(900);
   initYScale();
+  initTouchPan();
+  initTouchTimeScale();
   const dom = chart.getDom();
   dom.addEventListener('pointerdown', () => {
     if (progressId) return;
@@ -936,6 +938,7 @@ export function zoomY(a, b) {
 }
 function initYScale() {
   const el = chart.getDrawPaneById(PANE).getYAxisWidget().getContainer();
+  el.style.touchAction = 'none';
   const scale = (f, anchorFrac) => {
     const r = yAxis().getRange();
     const anchor = r.from + (r.to - r.from) * anchorFrac;
@@ -962,6 +965,67 @@ function initYScale() {
     const h = el.getBoundingClientRect();
     scale(Math.exp(e.deltaY * 0.0015), 1 - (e.clientY - h.top) / h.height);
   }, { passive: false, capture: true });
+}
+
+// Touch: the chart library only scrolls sideways with a finger, so add up/down movement for free camera panning.
+// It turns price auto-fit off; the "auto" button (or a double tap on the price scale) turns it back on.
+function initTouchPan() {
+  const el = chart.getDrawPaneById(PANE).getMainWidget().getContainer();
+  el.style.touchAction = 'none';
+  const fingers = new Set();
+  let pan = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    fingers.add(e.pointerId);
+    // Not while drawing, dragging a drawing, or pinching.
+    pan = fingers.size === 1 && !progressId && !hoverId ? { x: e.clientX, y: e.clientY, on: false } : null;
+  }, true);
+  el.addEventListener('pointermove', (e) => {
+    if (!pan || e.pointerType !== 'touch') return;
+    if (!pan.on) {
+      const dx = Math.abs(e.clientX - pan.x);
+      const dy = Math.abs(e.clientY - pan.y);
+      // A mostly sideways swipe stays a normal time scroll with auto-fit kept.
+      if (dy < 10 || dy < dx * 0.6) return;
+      pan.on = true;
+      pan.y = e.clientY;
+      return;
+    }
+    const d = e.clientY - pan.y;
+    pan.y = e.clientY;
+    const r = yAxis().getRange();
+    const shift = ((r.to - r.from) * d) / el.clientHeight;
+    setYRange(r.from + shift, r.to + shift);
+  }, true);
+  const end = (e) => {
+    fingers.delete(e.pointerId);
+    pan = null;
+  };
+  window.addEventListener('pointerup', end, true);
+  window.addEventListener('pointercancel', end, true);
+}
+
+// Touch: drag the time axis to widen or narrow the candles (the library only does this with a mouse).
+function initTouchTimeScale() {
+  const el = chart.getDrawPaneById('x_axis_pane').getMainWidget().getContainer();
+  el.style.touchAction = 'none';
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    drag = { x: e.clientX };
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerType !== 'touch') return;
+    const dx = e.clientX - drag.x;
+    drag.x = e.clientX;
+    // Drag left = zoom in, drag right = zoom out. The newest candle stays where it is.
+    // setBarSpace keeps the right-hand offset counted in bars, so the latest candles stay on screen.
+    if (dx) chart.setBarSpace(Math.min(50, Math.max(1, chart.getBarSpace() * Math.exp(-dx * 0.006))));
+  });
+  const end = () => { drag = null; };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
 }
 
 export const pointValue = () => opts.getPointValue?.() ?? 20;

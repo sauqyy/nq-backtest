@@ -1,6 +1,6 @@
 // Session plan: trade only the chosen sessions (1 or 2). When a session ends the replay jumps to the next
 // chosen one. If a position is still open at the end, wait for it to close, then give BUFFER candles
-// (of the chart timeframe) before jumping.
+// (of the chart timeframe) before jumping. Every jump leaves the replay paused.
 import { sessionWindows, MARKET_SESSIONS, tradingDay } from './marketsessions.js';
 
 export const BUFFER_CANDLES = 5;
@@ -40,7 +40,7 @@ export function createPlan(env) {
 
   const names = () => (st ? st.ids.map((id) => MARKET_SESSIONS.find((s) => s.id === id)?.name ?? id).join(' + ') : '');
 
-  async function goTo(pick, resume = true) {
+  async function goTo(pick) {
     busy = true;
     const was = env.playing();
     try {
@@ -50,8 +50,8 @@ export function createPlan(env) {
       if (w.start > now) {
         env.cancelOrders();
         await env.jump(w.start, `Next session: ${w.name}…`);
-        env.toast(`Session plan: ${w.name} open${was && !resume ? ", paused. Press play to continue" : ""}`);
-        if (was && resume) env.play();
+        // Always stay paused on the new session so you can look at it before the replay runs.
+        env.toast(`Session plan: ${w.name} open${was ? ', paused. Press play to continue' : ''}`);
       }
       st.endT = w.end;
       st.waiting = false;
@@ -88,7 +88,7 @@ export function createPlan(env) {
         const d = tradingDay(t);
         if (d !== st.day) { st.day = d; st.baseCount = env.tradeCount(); persist(); }
         // First trade of the day is closed: skip the rest of the day.
-        if (!env.hasPos() && env.tradeCount() > st.baseCount) return goTo(nextDayWindow, false); // stay paused so you can look at the new day first
+        if (!env.hasPos() && env.tradeCount() > st.baseCount) return goTo(nextDayWindow);
       }
       if (t < st.endT) return;
       if (env.hasPos()) {

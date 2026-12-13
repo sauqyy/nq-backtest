@@ -153,3 +153,63 @@ button.buy:hover, button.sell:hover { transform: none; box-shadow: none; filter:
   #topbar #btn-ind { padding: 0 8px; }
   #tfs button { padding: 0 7px; min-width: 30px; }
 }
+
+/* ===== phones and small tablets: wrap the top bar, stack the floating controls ===== */
+@media (max-width: 900px) {
+  #app { grid-template-rows: auto 1fr auto 40px !important; }
+  #topbar { height: auto; flex-wrap: wrap; padding: 6px 8px; row-gap: 6px; overflow: visible; }
+  #topbar .spacer { display: none; }
+  #tfs { order: 5; flex: 1 1 100%; overflow-x: auto; margin: 0; }
+  #topbar .sessjump, #topbar .goto { order: 6; }
+  #topbar .goto { flex: 1 1 auto; }
+  #tradebox { top: 8px; left: 8px; }
+  #replaybar { top: 66px; left: 8px; right: auto; transform: none; max-width: calc(100% - 16px); }
+  #clock { display: none; }
+  #planchip { top: 122px; max-width: calc(100% - 16px); }
+  #bottom { gap: 6px; padding: 0 8px; overflow-x: auto; }
+  #bottom .muted.small, #bottom .spacer { display: none; }
+  #bottom .acct { white-space: nowrap; font-size: 12px; }
+}
+
+/* minimize the left drawing toolbar (phones and small tablets only) */
+#tools-toggle { display: none; }
+@media (max-width: 900px) {
+  #tools-toggle {
+    position: absolute; left: 0; top: 50%; z-index: 11; transform: translateY(-50%); width: 20px; height: 56px; padding: 0;
+    display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.12); border-left: 0; border-radius: 0 12px 12px 0;
+    background: rgba(16, 19, 25, 0.88); color: #cfd6e6; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  }
+  #tools-toggle:active { background: rgba(41, 98, 255, 0.5); }
+  #tools-toggle:focus-visible { outline: 2px solid #5b8cff; outline-offset: 1px; }
+  #tools-toggle svg { transition: transform .15s; }
+  #app.tools-hidden #tools-toggle svg { transform: rotate(180deg); }
+  #app.tools-hidden { grid-template-columns: 0 1fr !important; }
+  #app.tools-hidden #tools { display: none; }
+}
+
+/* phones: timeframe, session jump and go-to-date open from one button */
+#topbar-more { display: none; }
+@media (max-width: 900px) {
+  #topbar-more { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-weight: 600; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 17px; }
+  #topbar-more svg { transition: transform .15s; }
+  #topbar.more-open #topbar-more { background: rgba(41, 98, 255, 0.28); border-color: rgba(91, 140, 255, 0.5); color: #fff; }
+  #topbar.more-open #topbar-more svg { transform: rotate(180deg); }
+  #topbar:not(.more-open) #tfs,
+  #topbar:not(.more-open) .sessjump,
+  #topbar:not(.more-open) .goto,
+  #topbar:not(.more-open) #btn-goto { display: none; }
+}
+
+/* draggable floating toolbars work with touch */
+.tvfloat .grip { touch-action: none; }
+@media (max-width: 900px) {
+  .tvfloat .grip { width: 30px; height: 34px; flex: none; }
+  /* never wider than the chart: the tools inside scroll sideways and the grip stays in view */
+  .tvfav { max-width: calc(100% - 8px); overflow-x: auto; scrollbar-width: none; }
+  .tvfav::-webkit-scrollbar { display: none; }
+  .tvfav .grip { position: sticky; left: -4px; z-index: 1; background: var(--tv-bg); }
+  .tvfav .fb { flex: none; }
+}
+
+/* no mouse on phones: keep the "auto" price-fit button visible */
+@media (max-width: 900px) { #chartbar[data-scale="hover"] .cb-auto { opacity: 1; } }
