@@ -6,6 +6,8 @@ import './tvtheme.css';
 import './journal.css';
 import './dashboard.css';
 import './dropdown.js';
+import { makeMovable } from './movable.js';
+import { SESSION_LEVELS } from './sessionlevels.js';
 import * as Journal from './journal.js';
 import { initOrderTools } from './ordertools.js';
 import * as Draw from './drawings.js';
@@ -215,7 +217,7 @@ async function startAtInner(ts) {
   const b0 = bucket(ts, tf);
   const end = Math.min(b0 + 5 * 86400, ts + (sim.res === '1s' ? 86400 : 5 * 86400));
   const [hist, win] = await Promise.all([
-    api(`/api/bars?tf=${tf}&end=${b0}&limit=600`),
+    api(`/api/bars?tf=${tf}&end=${b0}&limit=${Math.min(5000, Math.max(600, Math.ceil((30 * 3600) / tf)))}`),
     api(`/api/base?start=${b0}&end=${end}&res=${sim.res}`),
   ]);
   if (gen !== startGen) return; // a newer jump superseded this one
@@ -349,7 +351,7 @@ function pause() {
 
 // ---------- overlays for position / orders ----------
 const tradeOverlayIds = new Set();
-function tradeLine(id, price, color) {
+function tradeLine(id, price, color, label = true) {
   const last = chart.getDataList().at(-1);
   if (!last) return;
   tradeOverlayIds.add(id);
@@ -360,7 +362,8 @@ function tradeLine(id, price, color) {
     points: [{ timestamp: last.timestamp, value: price }],
     styles: {
       line: { color, style: 'dashed', size: 1, dashedValue: [6, 4] },
-      text: { color: '#fff', backgroundColor: color, borderColor: color },
+      // size 0 hides the library's price box on the line
+      text: label ? { color: '#fff', backgroundColor: color, borderColor: color } : { size: 0, color: 'transparent', backgroundColor: 'transparent', borderColor: 'transparent', borderSize: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 },
     },
   });
 }
@@ -370,7 +373,7 @@ function syncOverlays() {
   tradeOverlayIds.clear();
   const p = showTradeLines ? broker.pos : null;
   if (p) {
-    tradeLine('t-entry', p.avg, '#f5a623');
+    tradeLine('t-entry', p.avg, '#f5a623', false);
     if (p.sl != null) tradeLine('t-sl', p.sl, '#ef5350');
     if (p.tp != null) tradeLine('t-tp', p.tp, '#26a69a');
   }
@@ -661,12 +664,13 @@ function afterTrade() {
   syncOverlays();
   updateUI();
   save();
+  plan.check(); // a position closed by hand moves the session plan on right away, even while paused
 }
 
 let orderTools = null; // Sell/Buy box, right-click menu, ticket and order tags (ordertools.js)
 
 // ---------- indicators ----------
-const MAIN_IND = ['MA', 'EMA', 'SMA', 'BOLL', 'SAR', 'VWAP'];
+const MAIN_IND = [SESSION_LEVELS, 'MA', 'EMA', 'SMA', 'BOLL', 'SAR', 'VWAP'];
 const SUB_IND = ['VOL', 'MACD', 'RSI', 'KDJ', 'CCI', 'OBV'];
 const subPanes = {};
 function renderIndicators() {
@@ -685,6 +689,17 @@ function renderIndicators() {
         else chart.removeIndicator(subPanes[name], name);
       };
       menu.appendChild(l);
+      // Session levels stay switched on (or off) across reloads.
+      if (name === SESSION_LEVELS) {
+        const box = l.firstElementChild;
+        const toggle = box.onchange;
+        box.onchange = (e) => {
+          toggle(e);
+          try { localStorage.setItem('nq-replay-levels', box.checked ? '1' : '0'); } catch { /* ignore */ }
+        };
+        try { box.checked = localStorage.getItem('nq-replay-levels') !== '0'; } catch { box.checked = true; }
+        if (box.checked) toggle({ target: box });
+      }
     }
   };
   group('On chart', MAIN_IND, true);
@@ -776,12 +791,14 @@ function showDashboard() {
       showDashboard();
     },
     onStart: (value) => {
-      plan.clear();
       el.classList.add('hidden');
       hasSavedSession = true;
       const ts = value ? Date.parse(`${value}:00Z`) / 1000 : 0;
       // Only jump when the date was changed; otherwise resume exactly where we were.
-      if (ts && Math.abs(ts - sim.nowT) >= 60) startAt(ts).catch((e) => toast(String(e)));
+      // A session plan stays on either way (the "Stop" button on the dashboard turns it off).
+      if (ts && Math.abs(ts - sim.nowT) >= 60) {
+        startAt(plan.active ? plan.begin(plan.ids, ts, plan.oneTrade) : ts).catch((e) => toast(String(e)));
+      }
       chart.resize();
     },
     onReset: () => {
@@ -893,6 +910,8 @@ Ctrl+Space or Shift+→: skip to the end of the current ${u}`; };
   $('topbar').addEventListener('click', (e) => {
     if (e.target.closest('#tfs button, #sess-next, #sess-prev, #btn-goto')) setMore(false);
   });
+  makeMovable($('replaybar'), 'nq-replay-pos-replaybar');
+  makeMovable($('tradebox'), 'nq-replay-pos-tradebox');
   // Phones: the left drawing toolbar can be minimized to give the chart the full width.
   const toolsBtn = $('tools-toggle');
   const setTools = (open) => {

@@ -103,7 +103,7 @@ export function createPlan(env) {
       if (st.bufferEnd && t < st.bufferEnd) return;
       await advanceWindow();
     },
-    // Text for the chart chip.
+    // Text for the chart chip: only while waiting for a trade or counting down to the next session.
     text() {
       if (!st) return '';
       const t = env.now();
@@ -112,7 +112,7 @@ export function createPlan(env) {
         const left = Math.max(1, Math.ceil((st.bufferEnd - t) / env.tfSec()));
         return `${names()}: trade closed, next session in ${left} candle${left === 1 ? '' : 's'}`;
       }
-      return `${names()}${st.oneTrade ? ' (1 trade a day)' : ''}: session ends ${env.fmt(st.endT)}`;
+      return ''; // nothing to report: keep the chart clear
     },
   };
 }

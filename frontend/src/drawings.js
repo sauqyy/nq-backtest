@@ -953,7 +953,8 @@ function initYScale() {
     if (!drag) return;
     const dy = e.clientY - drag.y;
     drag.y = e.clientY;
-    scale(Math.exp(-dy * 0.006), 0.5);
+    // Finger: swipe up makes the candles taller, swipe down makes them shorter. Mouse keeps the chart's usual direction.
+    scale(Math.exp((e.pointerType === 'touch' ? dy : -dy) * 0.006), 0.5);
   });
   const end = () => { drag = null; };
   el.addEventListener('pointerup', end);

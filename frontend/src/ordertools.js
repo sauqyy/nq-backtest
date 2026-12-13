@@ -290,6 +290,8 @@ export function initOrderTools({ chart, chartEl, wrapEl, broker, toast, apply })
   let drag = null;
 
   const pnlAt = (px) => (broker.pos ? (px - broker.pos.avg) * broker.pos.dir * broker.pos.qty * broker.spec.pointValue : 0);
+  // While a tag is being dragged, its money figure follows the price under the finger.
+  const shown = (key, price) => (drag?.key === key ? drag.price : price);
   const clampSide = (px, wantAbove) => (wantAbove ? px > broker.last : px < broker.last);
 
   function collect() {
@@ -315,7 +317,7 @@ export function initOrderTools({ chart, chartEl, wrapEl, broker, toast, apply })
         out.push({
           key: 'sl',
           price: p.sl,
-          parts: [{ t: 'SL', c: 'sl' }, { t: money(pnlAt(p.sl)), c: pnlAt(p.sl) >= 0 ? 'up' : 'dn' }, { t: p.qty, c: 'sl' }],
+          parts: [{ t: 'SL', c: 'sl' }, { t: money(pnlAt(shown('sl', p.sl))), c: pnlAt(shown('sl', p.sl)) >= 0 ? 'up' : 'dn' }, { t: p.qty, c: 'sl' }],
           close: () => (broker.setBracket(null), apply()),
           drag: (px) => {
             if (!clampSide(px, p.dir < 0)) return toast('Stop loss must be on the losing side of the last price');
@@ -327,7 +329,7 @@ export function initOrderTools({ chart, chartEl, wrapEl, broker, toast, apply })
         out.push({
           key: 'tp',
           price: p.tp,
-          parts: [{ t: 'TP', c: 'tp' }, { t: money(pnlAt(p.tp)), c: pnlAt(p.tp) >= 0 ? 'up' : 'dn' }, { t: p.qty, c: 'tp' }],
+          parts: [{ t: 'TP', c: 'tp' }, { t: money(pnlAt(shown('tp', p.tp))), c: pnlAt(shown('tp', p.tp)) >= 0 ? 'up' : 'dn' }, { t: p.qty, c: 'tp' }],
           close: () => (broker.setBracket(undefined, null), apply()),
           drag: (px) => {
             if (!clampSide(px, p.dir > 0)) return toast('Take profit must be on the winning side of the last price');
@@ -447,7 +449,7 @@ export function initOrderTools({ chart, chartEl, wrapEl, broker, toast, apply })
       r.row.style.display = hide ? 'none' : '';
       if (hide) continue;
       r.row.style.transform = `translateY(${Math.round(y)}px)`;
-      r.row.className = `ot-row${d.draft ? ' draft' : ''}${d.drag ? ' draggable' : ''}`;
+      r.row.className = `ot-row${d.draft ? ' draft' : ''}${d.drag ? ' draggable' : ''}${drag?.key === key ? ` dragging ${d.parts[0].c}` : ''}`;
       const adds = (d.adds || []).filter(Boolean);
       const html =
         d.parts.map((x) => `<span class="op ${x.c}">${x.t}</span>`).join('') +
@@ -467,6 +469,12 @@ export function initOrderTools({ chart, chartEl, wrapEl, broker, toast, apply })
     if (!b) return;
     acts.get(b.closest('.ot-row').dataset.key)?.[b.dataset.act]?.();
   });
+  function moveLine(key, price) {
+    const id = `t-${key}`; // t-sl, t-tp, t-o<order id> (drawn by syncOverlays)
+    const line = chart.getOverlayById(id);
+    if (line) chart.overrideOverlay({ id, points: [{ ...line.points[0], value: price }] });
+  }
+
   layer.addEventListener('pointerdown', (e) => {
     const tag = e.target.closest('.ot-tag');
     if (!tag || e.target.closest('[data-act]')) return;
@@ -480,10 +488,12 @@ export function initOrderTools({ chart, chartEl, wrapEl, broker, toast, apply })
       if (v == null) return;
       drag.price = roundTick(v);
       drag.moved = true;
+      moveLine(key, drag.price);
     };
     const up = () => {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
       const done = drag;
       drag = null;
       if (done.moved) {
@@ -494,6 +504,7 @@ export function initOrderTools({ chart, chartEl, wrapEl, broker, toast, apply })
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
   });
 
   return { refresh, syncTicket, placeOrder, openTicket };
